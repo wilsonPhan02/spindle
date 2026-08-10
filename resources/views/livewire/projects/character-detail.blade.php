@@ -77,6 +77,8 @@ new #[Layout('layouts.app')] class extends Component {
                 'fields' => $group->fields->sortBy('order')->values()->map(fn (CharacterDetailField $field) => [
                     'id' => $field->character_detail_field_id,
                     'name' => $field->name,
+                    'type' => $field->type->value,
+                    'options' => $field->options ?? [],
                 ])->all(),
             ])
             ->all();
