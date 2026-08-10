@@ -64,6 +64,11 @@ document.addEventListener('alpine:init', () => {
                 initialBody = '<p><br></p>';
             }
             editorEl.innerHTML = initialBody;
+            // Catatan lama bisa saja sudah menyimpan list yang rusak. Dibereskan saat dibuka,
+            // lalu disimpan ulang supaya perbaikannya ikut tersimpan.
+            if (this.normalizeLists(editorEl)) {
+                this.scheduleSave();
+            }
             this.updateCounter();
             this.refreshToolbarState();
             this.lastSaveTime = Date.now();
@@ -127,6 +132,9 @@ document.addEventListener('alpine:init', () => {
                         return;
                     }
                 }
+
+                // Tempelan dari Word/Docs kerap membawa list yang strukturnya tidak rapi.
+                setTimeout(() => this.normalizeLists(editorEl), 0);
             });
         },
 
@@ -205,6 +213,129 @@ document.addEventListener('alpine:init', () => {
             this.scheduleSave();
         },
 
+        // Mengeluarkan sebuah <li> dari list-nya dan menjadikannya <p>.
+        // Dipakai saat tombol list ditekan lagi, dan saat Enter/Backspace pada item kosong.
+        //
+        // Dulu Backspace pada item kosong memanggil document.execCommand('outdent').
+        // Untuk item di level teratas, Chrome menyisakan elemen bukan-<li> di dalam <ol>,
+        // sehingga penomoran meleset dan item itu tidak bisa di-indent lagi.
+        liftListItemToParagraph(li) {
+            const list = li ? li.parentNode : null;
+            const listTag = list && list.tagName ? list.tagName.toLowerCase() : '';
+            if (!list || (listTag !== 'ul' && listTag !== 'ol')) return null;
+
+            const p = document.createElement('p');
+            const html = li.innerHTML;
+            p.innerHTML = (html && html.trim() && html.trim() !== '<br>') ? html : '<br>';
+
+            if (list.children.length === 1) {
+                list.parentNode.replaceChild(p, list);
+            } else if (list.firstElementChild === li) {
+                list.parentNode.insertBefore(p, list);
+                list.removeChild(li);
+            } else if (list.lastElementChild === li) {
+                list.parentNode.insertBefore(p, list.nextSibling);
+                list.removeChild(li);
+            } else {
+                // Item di tengah: sisanya pindah ke list baru yang meniru list aslinya,
+                // supaya tipe penomoran (1. / a. / A.) dan style-nya tidak hilang.
+                const tail = document.createElement(listTag);
+                Array.from(list.attributes).forEach((attr) => tail.setAttribute(attr.name, attr.value));
+
+                if (listTag === 'ol') {
+                    // Lanjutkan penomoran, jangan balik ke 1.
+                    const firstNumber = parseInt(list.getAttribute('start') || '1', 10) || 1;
+                    const position = Array.prototype.indexOf.call(list.children, li);
+                    tail.setAttribute('start', String(firstNumber + position));
+                }
+
+                while (li.nextElementSibling) tail.appendChild(li.nextElementSibling);
+                list.parentNode.insertBefore(p, list.nextSibling);
+                list.parentNode.insertBefore(tail, p.nextSibling);
+                list.removeChild(li);
+            }
+
+            return p;
+        },
+
+        // Membereskan isi <ul>/<ol> yang bukan <li>. Selain mencegah kekacauan baru,
+        // ini juga memperbaiki catatan lama yang sudah terlanjur rusak saat dibuka.
+        normalizeLists(root) {
+            if (!root) return false;
+            let changed = false;
+
+            root.querySelectorAll('ul, ol').forEach((list) => {
+                Array.from(list.childNodes).forEach((child) => {
+                    const tag = child.nodeType === 1 ? child.tagName.toLowerCase() : '';
+                    if (tag === 'li') return;
+
+                    // List bersarang seharusnya berada di dalam <li> sebelumnya.
+                    if (tag === 'ul' || tag === 'ol') {
+                        const prev = child.previousElementSibling;
+                        if (prev && prev.tagName.toLowerCase() === 'li') {
+                            prev.appendChild(child);
+                            changed = true;
+                        }
+                        return;
+                    }
+
+                    // <br> sengaja tidak dihitung: justru itu isi dari blok kosong,
+                    // dan blok kosong nyasar seperti <div><br></div> memang harus dibuang.
+                    // Elemennya sendiri ikut dicek, bukan cuma keturunannya, supaya
+                    // <input>/<img> telanjang di dalam list tidak ikut terbuang.
+                    const visual = 'img, hr, input';
+                    const hasVisual = child.nodeType === 1 && (child.matches(visual) || !!child.querySelector(visual));
+                    const isBlank = (child.textContent || '').replace(/[\s​﻿ ]/g, '') === '';
+
+                    if (isBlank && !hasVisual) {
+                        list.removeChild(child);
+                        changed = true;
+                        return;
+                    }
+
+                    const li = document.createElement('li');
+                    list.insertBefore(li, child);
+                    li.appendChild(child);
+                    changed = true;
+                });
+
+                if (!list.children.length && list.parentNode) {
+                    list.parentNode.removeChild(list);
+                    changed = true;
+                }
+            });
+
+            return changed;
+        },
+
+        // Keluar dari item list yang kosong. Item bersarang cukup naik satu tingkat;
+        // item di level teratas diubah jadi paragraf lewat logika kita sendiri, karena
+        // execCommand('outdent') meninggalkan sisa yang merusak list.
+        exitEmptyListItem(li) {
+            const editorEl = document.getElementById(this.editorId);
+            const isNested = !!(li.parentElement && li.parentElement.closest('li'));
+
+            if (isNested) {
+                this.exec('outdent');
+                return true;
+            }
+
+            const p = this.liftListItemToParagraph(li);
+            if (!p) return false;
+
+            const sel = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(p);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+
+            if (editorEl) this.normalizeLists(editorEl);
+            this.refreshToolbarState();
+            this.scheduleSave();
+            return true;
+        },
+
         toggleCustomList(listType) {
             const editorEl = document.getElementById(this.editorId);
             if (!editorEl) return;
@@ -218,26 +349,8 @@ document.addEventListener('alpine:init', () => {
             if (existingLi && editorEl.contains(existingLi)) {
                 const parentList = existingLi.parentNode;
                 if (parentList && parentList.tagName && parentList.tagName.toLowerCase() === listType) {
-                    const p = document.createElement('p');
-                    p.innerHTML = existingLi.innerHTML || '<br>';
-
-                    if (parentList.children.length === 1) {
-                        parentList.parentNode.replaceChild(p, parentList);
-                    } else if (parentList.firstElementChild === existingLi) {
-                        parentList.parentNode.insertBefore(p, parentList);
-                        parentList.removeChild(existingLi);
-                    } else if (parentList.lastElementChild === existingLi) {
-                        parentList.parentNode.insertBefore(p, parentList.nextSibling);
-                        parentList.removeChild(existingLi);
-                    } else {
-                        const newList = document.createElement(listType);
-                        while (existingLi.nextElementSibling) {
-                            newList.appendChild(existingLi.nextElementSibling);
-                        }
-                        parentList.parentNode.insertBefore(p, parentList.nextSibling);
-                        parentList.parentNode.insertBefore(newList, p.nextSibling);
-                        parentList.removeChild(existingLi);
-                    }
+                    const p = this.liftListItemToParagraph(existingLi);
+                    if (!p) return;
 
                     const range = document.createRange();
                     range.selectNodeContents(p);
@@ -783,7 +896,11 @@ document.addEventListener('alpine:init', () => {
             let node = sel && sel.anchorNode ? sel.anchorNode : null;
             if (node && node.nodeType === 3) node = node.parentElement;
             
-            const isList = node && node.closest('li, ul, ol, .todo-item');
+            // Sengaja hanya <li>/.todo-item, bukan <ul>/<ol>. Kalau kursor berada di blok
+            // nyasar yang kebetulan ada di dalam list, execCommand('indent') tidak melakukan
+            // apa-apa dan blok itu jadi tidak bisa digeser sama sekali. Biar jatuh ke
+            // penggeseran berbasis margin di bawah, yang selalu jalan.
+            const isList = node && node.closest('li, .todo-item');
             if (isList) {
                 if (outdent) {
                     this.exec('outdent');
@@ -857,7 +974,7 @@ document.addEventListener('alpine:init', () => {
                     const li = node.closest('li');
                     if (li && li.textContent.trim() === '' && editorEl.contains(li)) {
                         e.preventDefault();
-                        this.exec('outdent');
+                        this.exitEmptyListItem(li);
                         return;
                     }
 
@@ -916,7 +1033,16 @@ document.addEventListener('alpine:init', () => {
                 if (sel && sel.anchorNode) {
                     let node = sel.anchorNode;
                     if (node.nodeType === 3) node = node.parentElement;
-                    
+
+                    // Enter pada item list kosong = keluar dari list. Kalau diserahkan ke
+                    // browser, Chrome menyisipkan elemen bukan-<li> di dalam list.
+                    const emptyLi = node.closest('li');
+                    if (emptyLi && editorEl.contains(emptyLi) && emptyLi.textContent.trim() === '' && !emptyLi.querySelector('img, hr, input, ul, ol')) {
+                        e.preventDefault();
+                        this.exitEmptyListItem(emptyLi);
+                        return;
+                    }
+
                     const todoItem = node.closest('.todo-item');
                     if (todoItem && editorEl.contains(todoItem)) {
                         e.preventDefault();
