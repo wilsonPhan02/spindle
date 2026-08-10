@@ -206,7 +206,8 @@ new #[Layout('layouts.app')] class extends Component {
 
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
-        $this->dispatch('show-toast', message: __('Saved'));
+        // Editor menyimpan tiap ~1,5 detik sambil diketik — tahan toast-nya sampai user berhenti.
+        $this->dispatch('show-toast', message: __('Saved'), debounce: 1200);
     }
 
     public function saveUploadedFile()

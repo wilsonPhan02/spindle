@@ -3,6 +3,7 @@
 
     Cara pakai dari komponen Livewire:
         $this->dispatch('show-toast', message: __('Saved'));                       // sukses (default)
+        $this->dispatch('show-toast', message: __('Saved'), debounce: 1200);       // autosave saat mengetik
         $this->dispatch('show-toast', message: __('Something went wrong.'), type: 'error');
         $this->dispatch('show-toast', message: __('Text edited.'), action: 'request-undo', actionLabel: __('Undo'), duration: 7000);
 
@@ -16,6 +17,7 @@
 <div
     x-data="{
         toasts: [],
+        pending: {},
         nextId: 1,
         push(detail) {
             const message = (detail?.message || '').toString().trim();
@@ -24,7 +26,23 @@
             const type = detail?.type || 'success';
             const action = detail?.action || null;
             const duration = detail?.duration ?? (action ? 7000 : 2500);
+            const debounce = detail?.debounce ?? 0;
 
+            // Autosave saat mengetik mengirim event ini terus-menerus. Dengan debounce,
+            // toast baru muncul setelah user berhenti mengetik — sekali, bukan tiap simpan.
+            if (debounce > 0) {
+                const key = type + '|' + action + '|' + message;
+                clearTimeout(this.pending[key]);
+                this.pending[key] = setTimeout(() => {
+                    delete this.pending[key];
+                    this.show(message, type, action, detail?.actionLabel || null, duration);
+                }, debounce);
+                return;
+            }
+
+            this.show(message, type, action, detail?.actionLabel || null, duration);
+        },
+        show(message, type, action, actionLabel, duration) {
             // Pesan yang sama & masih tampil: cukup perpanjang umurnya.
             const existing = this.toasts.find(t => !t.leaving && t.message === message && t.type === type && t.action === action);
             if (existing) {
@@ -37,7 +55,7 @@
                 message,
                 type,
                 action,
-                actionLabel: detail?.actionLabel || null,
+                actionLabel,
                 leaving: false,
                 timeout: null,
             };

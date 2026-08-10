@@ -266,7 +266,8 @@ new #[Layout('layouts.app')] class extends Component {
 
             // Kalau nickname-nya bentrok, yang tersimpan cuma sebagian — jangan bilang "Saved".
             if (! $this->nickNameError) {
-                $this->dispatch('show-toast', message: __('Saved'));
+                // Backstory disimpan sambil mengetik, jadi toast-nya ditahan sampai user berhenti.
+                $this->dispatch('show-toast', message: __('Saved'), debounce: $property === 'bio' ? 1200 : 0);
             }
             return;
         }
@@ -279,7 +280,7 @@ new #[Layout('layouts.app')] class extends Component {
                 ['value' => $this->detailValues[$fieldId] ?? null]
             );
 
-            $this->dispatch('show-toast', message: __('Saved'));
+            $this->dispatch('show-toast', message: __('Saved'), debounce: 1200);
         }
     }
 

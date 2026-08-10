@@ -73,7 +73,7 @@ new #[Layout('layouts.app')] class extends Component {
     // Actions & Undo System
     // -----------------------------------------------------------------------
 
-    public function pushUndo(string $action, array $data, string $message): void
+    public function pushUndo(string $action, array $data, string $message, int $debounce = 0): void
     {
         $this->undoStack[] = [
             'action'    => $action,
@@ -81,8 +81,8 @@ new #[Layout('layouts.app')] class extends Component {
             'timestamp' => time(),
         ];
         $this->redoStack = [];
-        
-        $this->dispatch('show-undo-toast', message: $message);
+
+        $this->dispatch('show-undo-toast', message: $message, debounce: $debounce);
     }
 
     public function undo(): void
@@ -371,7 +371,8 @@ new #[Layout('layouts.app')] class extends Component {
                 'timestamp' => time(),
             ];
             $this->redoStack = [];
-            $this->dispatch('show-undo-toast', message: __('Text edited.'));
+            // Dipanggil berulang sambil mengetik — tahan toast-nya sampai user berhenti.
+            $this->dispatch('show-undo-toast', message: __('Text edited.'), debounce: 1200);
         }
         $this->editorBody = $html;
         $this->lastCursorOffset = $cursorOffset;
@@ -631,5 +632,6 @@ new #[Layout('layouts.app')] class extends Component {
             action: 'request-undo',
             actionLabel: @js(__('Undo')),
             duration: 7000,
+            debounce: $event.detail.debounce ?? 0,
         })"></div>
 </div>
