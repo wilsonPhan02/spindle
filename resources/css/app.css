@@ -559,6 +559,36 @@
 
 
 /* ==============================
+   TOAST
+   ==============================
+   Animasi pakai keyframes, bukan x-transition, karena Alpine tidak menjalankan
+   transisi untuk elemen yang disisipkan/dihapus lewat x-for. */
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(0.75rem) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes toast-out {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to   { opacity: 0; transform: translateY(0.5rem) scale(0.96); }
+}
+
+.toast-item {
+    animation: toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.toast-item.is-leaving {
+    animation: toast-out 0.2s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast-item,
+    .toast-item.is-leaving {
+        animation-duration: 0.01ms !important;
+    }
+}
+
+/* ==============================
    LANDING PAGE — SUBTLE ANIMATIONS
    ============================== */
 @layer utilities {

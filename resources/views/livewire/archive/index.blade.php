@@ -53,6 +53,7 @@ new #[Layout('layouts.app')] class extends Component {
             $section->projects()->whereNotNull('archived_at')->update(['archived_at' => null]);
             $this->loadArchived();
             $this->dispatch('project-updated');
+            $this->dispatch('show-toast', message: __('Restored'));
         }
     }
 
@@ -68,6 +69,7 @@ new #[Layout('layouts.app')] class extends Component {
             }
             $this->loadArchived();
             $this->dispatch('project-updated');
+            $this->dispatch('show-toast', message: __('Deleted'));
         }
     }
 
@@ -92,6 +94,7 @@ new #[Layout('layouts.app')] class extends Component {
             
             $this->loadArchived();
             $this->dispatch('project-updated');
+            $this->dispatch('show-toast', message: __('Restored'));
         }
     }
 
@@ -101,6 +104,7 @@ new #[Layout('layouts.app')] class extends Component {
             $project->delete();
             $this->loadArchived();
             $this->dispatch('project-updated');
+            $this->dispatch('show-toast', message: __('Deleted'));
         }
     }
 }; ?>

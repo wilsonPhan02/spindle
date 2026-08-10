@@ -73,7 +73,7 @@ new #[Layout('layouts.app')] class extends Component {
     // Actions & Undo System
     // -----------------------------------------------------------------------
 
-    public function pushUndo(string $action, array $data, string $message): void
+    public function pushUndo(string $action, array $data, string $message, int $debounce = 0): void
     {
         $this->undoStack[] = [
             'action'    => $action,
@@ -81,8 +81,8 @@ new #[Layout('layouts.app')] class extends Component {
             'timestamp' => time(),
         ];
         $this->redoStack = [];
-        
-        $this->dispatch('show-undo-toast', message: $message);
+
+        $this->dispatch('show-undo-toast', message: $message, debounce: $debounce);
     }
 
     public function undo(): void
@@ -371,7 +371,8 @@ new #[Layout('layouts.app')] class extends Component {
                 'timestamp' => time(),
             ];
             $this->redoStack = [];
-            $this->dispatch('show-undo-toast', message: __('Text edited.'));
+            // Dipanggil berulang sambil mengetik — tahan toast-nya sampai user berhenti.
+            $this->dispatch('show-undo-toast', message: __('Text edited.'), debounce: 1200);
         }
         $this->editorBody = $html;
         $this->lastCursorOffset = $cursorOffset;
@@ -624,30 +625,13 @@ new #[Layout('layouts.app')] class extends Component {
         </x-slot:icon>
     </x-confirm-dialog>
 
-    {{-- Undo Toast Notification --}}
-    <div x-data="{ show: false, message: '', timeout: null }"
-         @show-undo-toast.window="
-            message = $event.detail.message;
-            show = true;
-            clearTimeout(timeout);
-            timeout = setTimeout(() => show = false, 7000);
-         "
-         x-show="show"
-         x-transition:enter="transition ease-out duration-300"
-         x-transition:enter-start="opacity-0 translate-y-4"
-         x-transition:enter-end="opacity-100 translate-y-0"
-         x-transition:leave="transition ease-in duration-200"
-         x-transition:leave-start="opacity-100 translate-y-0"
-         x-transition:leave-end="opacity-0 translate-y-4"
-         class="fixed bottom-6 right-6 bg-brand-10 border border-brand-150 text-text-80 p-4 rounded-xl shadow-xl flex items-center gap-4 z-50 max-w-sm"
-         style="display: none;"
-    >
-         <span x-text="message" class="text-app-body-medium font-medium flex-1"></span>
-         <button @click="$dispatch('request-undo'); show = false" class="text-app-feature text-secondary-200 font-semibold hover:text-secondary-100 hover:bg-secondary-200/10 px-3 py-1.5 rounded-lg transition-colors border border-secondary-200">
-             {{ __('Undo') }}
-         </button>
-         <button @click="show = false" class="text-text-60 hover:text-text-100 p-1 rounded-md hover:bg-black/5 transition-colors">
-             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-         </button>
-    </div>
+    {{-- Toast undo diteruskan ke <x-toast-host> di layout, jadi tampilannya seragam
+         dengan toast lain dan tidak saling tumpuk di pojok yang sama. --}}
+    <div x-on:show-undo-toast.window="$dispatch('show-toast', {
+            message: $event.detail.message,
+            action: 'request-undo',
+            actionLabel: @js(__('Undo')),
+            duration: 7000,
+            debounce: $event.detail.debounce ?? 0,
+        })"></div>
 </div>

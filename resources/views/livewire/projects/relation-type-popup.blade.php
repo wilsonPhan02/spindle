@@ -42,12 +42,15 @@ new class extends Component {
             'bg_color'   => $bgColor,
         ]);
 
+        $this->dispatch('show-toast', message: __('Saved'));
+
         return ['id' => $type->relationship_type_id, 'name' => $type->name, 'textColor' => $type->text_color, 'bgColor' => $type->bg_color];
     }
 
     #[Renderless]
     public function deleteRelationshipType(string $typeId): void {
         $this->project->relationshipTypes()->where('relationship_type_id', $typeId)->delete();
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     #[Renderless]
@@ -74,6 +77,7 @@ new class extends Component {
         }
 
         $relationship->update(['relationship_type_id' => $typeId]);
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     #[Renderless]
@@ -82,6 +86,7 @@ new class extends Component {
         Relationship::where('relationship_id', $relationshipId)
             ->where(fn ($q) => $q->whereIn('from_id', $characterIds)->orWhereIn('to_id', $characterIds))
             ->delete();
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 }; ?>
 

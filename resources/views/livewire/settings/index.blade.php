@@ -43,6 +43,7 @@ new #[Layout('layouts.app')] class extends Component {
 
         if ($this->profile) {
             $this->profile->update(['theme' => $newTheme]);
+            $this->dispatch('show-toast', message: __('Saved'));
         }
 
         $this->theme = $newTheme;

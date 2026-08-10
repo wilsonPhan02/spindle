@@ -46,12 +46,14 @@ new class extends Component {
 
         $this->loadSections();
         $this->dispatch('project-updated');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function renameSection($sectionId, $newTitle) {
         $section = auth()->user()->sections()->find($sectionId);
         if ($section && trim($newTitle) !== '') {
             $section->update(['title' => trim($newTitle)]);
+            $this->dispatch('show-toast', message: __('Saved'));
         }
         $this->loadSections();
     }
@@ -70,6 +72,7 @@ new class extends Component {
             ]);
             $this->loadSections();
             $this->dispatch('project-updated');
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 
@@ -79,6 +82,7 @@ new class extends Component {
             $section->update(['archived_at' => now()]);
             $this->loadSections();
             $this->dispatch('project-updated');
+            $this->dispatch('show-toast', message: __('Archived'));
         }
     }
 }; ?>
