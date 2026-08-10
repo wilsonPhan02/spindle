@@ -71,7 +71,9 @@
             this.dismiss(toast.id);
         },
     }"
-    @show-toast.window="push($event.detail)"
+    {{-- WAJIB pakai x-on:, bukan @show-toast — Blade menganggap "@show" sebagai
+         direktif @show dan mengubahnya jadi yieldSection(), sehingga listener-nya hilang. --}}
+    x-on:show-toast.window="push($event.detail)"
     class="fixed bottom-6 right-6 z-[70] flex flex-col items-end gap-2 pointer-events-none"
     aria-live="polite"
     aria-atomic="true"

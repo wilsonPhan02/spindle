@@ -626,7 +626,7 @@ new #[Layout('layouts.app')] class extends Component {
 
     {{-- Toast undo diteruskan ke <x-toast-host> di layout, jadi tampilannya seragam
          dengan toast lain dan tidak saling tumpuk di pojok yang sama. --}}
-    <div @show-undo-toast.window="$dispatch('show-toast', {
+    <div x-on:show-undo-toast.window="$dispatch('show-toast', {
             message: $event.detail.message,
             action: 'request-undo',
             actionLabel: @js(__('Undo')),
