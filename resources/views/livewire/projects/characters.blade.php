@@ -114,6 +114,7 @@ new #[Layout('layouts.app')] class extends Component {
         $mapped = $this->mapCharacter($character);
         $this->characters[] = $mapped;
         $this->dispatch('character-created', character: $mapped);
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function updateCharacterPosition($id, $top, $left) {
@@ -135,6 +136,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->project->characters()->where('character_id', $characterId)->delete();
         $this->characters = array_values(array_filter($this->characters, fn ($character) => $character['id'] !== $characterId));
         $this->relationships = array_values(array_filter($this->relationships, fn ($relationship) => $relationship['from'] !== $characterId && $relationship['to'] !== $characterId));
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function createRelationship($fromId, $toId, $relationshipTypeId) {
@@ -155,6 +157,8 @@ new #[Layout('layouts.app')] class extends Component {
             'relationship_type_id' => $relationshipTypeId,
         ]);
         $relationship->load('relationshipType');
+
+        $this->dispatch('show-toast', message: __('Saved'));
 
         return $this->mapRelationship($relationship);
     }

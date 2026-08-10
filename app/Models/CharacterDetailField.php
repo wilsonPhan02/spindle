@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CharacterDetailFieldType;
 use App\Helpers\TextHelper;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -19,7 +20,15 @@ class CharacterDetailField extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['character_detail_group_id', 'name', 'order'];
+    protected $fillable = ['character_detail_group_id', 'name', 'order', 'type', 'options'];
+
+    protected function casts(): array
+    {
+        return [
+            'type' => CharacterDetailFieldType::class,
+            'options' => 'array',
+        ];
+    }
 
     protected function name(): Attribute
     {

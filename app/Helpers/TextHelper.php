@@ -25,6 +25,9 @@ class TextHelper
             'Hair Color',
             'Eye Color',
             'Skin Color',
+            // Default option value untuk field bertipe dropdown (mis. Gender)
+            'Male',
+            'Female',
             'Parent',
             'Sibling',
             'Friend',

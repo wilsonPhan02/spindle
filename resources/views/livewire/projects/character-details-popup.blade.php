@@ -4,6 +4,8 @@ use Livewire\Volt\Component;
 use App\Models\Project;
 use App\Models\CharacterDetailGroup;
 use App\Models\CharacterDetailField;
+use App\Enums\CharacterDetailFieldType;
+use App\Helpers\TextHelper;
 use Livewire\Attributes\Renderless;
 
 new class extends Component {
@@ -11,9 +13,12 @@ new class extends Component {
 
     public array $detailGroups = [];
 
+    public array $fieldTypeOptions = [];
+
     public function mount(Project $project) {
         $this->project = $project;
         $this->project->seedDefaultCharacterDetailGroups();
+        $this->fieldTypeOptions = CharacterDetailFieldType::options();
         $this->loadDetailGroups();
     }
 
@@ -30,11 +35,35 @@ new class extends Component {
         return [
             'id' => $group->character_detail_group_id,
             'name' => $group->name,
-            'fields' => $group->fields->sortBy('order')->values()->map(fn (CharacterDetailField $field) => [
-                'id' => $field->character_detail_field_id,
-                'name' => $field->name,
-            ])->all(),
+            'fields' => $group->fields->sortBy('order')->values()->map(fn (CharacterDetailField $field) => $this->mapDetailField($field))->all(),
         ];
+    }
+
+    private function mapDetailField(CharacterDetailField $field): array {
+        return [
+            'id' => $field->character_detail_field_id,
+            'name' => $field->name,
+            'type' => $field->type->value,
+            // Option default (mis. "Male"/"Female") disimpan dalam bahasa Inggris di DB,
+            // lalu ditampilkan sesuai locale aktif — sama seperti nama group/field.
+            'options' => collect($field->options ?? [])->map(fn ($option) => TextHelper::localizeDefaultName($option))->all(),
+        ];
+    }
+
+    /**
+     * Bersihin & pastiin daftar option unik/non-kosong, dipakai untuk field bertipe select.
+     */
+    private function sanitizeOptions($options): array {
+        if (! is_array($options)) {
+            return [];
+        }
+
+        return collect($options)
+            ->map(fn ($option) => TextHelper::normalizeDefaultName(mb_substr(trim((string) $option), 0, 60)))
+            ->filter(fn ($option) => $option !== '' && $option !== null)
+            ->unique(fn ($option) => mb_strtolower($option))
+            ->values()
+            ->all();
     }
 
     #[Renderless]
@@ -52,6 +81,7 @@ new class extends Component {
 
         $mapped = $this->mapDetailGroup($group->load('fields'));
         $this->detailGroups[] = $mapped;
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
 
         return $mapped;
@@ -62,6 +92,7 @@ new class extends Component {
         // Field & Value di dalam group ini ikut terhapus (cascadeOnDelete di migration)
         $this->project->characterDetailGroups()->where('character_detail_group_id', $groupId)->delete();
         $this->detailGroups = array_values(array_filter($this->detailGroups, fn ($group) => $group['id'] !== $groupId));
+        $this->dispatch('show-toast', message: __('Deleted'));
         $this->dispatch('detail-groups-changed');
     }
 
@@ -73,11 +104,12 @@ new class extends Component {
         }
 
         $this->project->characterDetailGroups()->where('character_detail_group_id', $groupId)->update(['name' => $name]);
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
     }
 
     #[Renderless]
-    public function createDetailField($groupId, $name) {
+    public function createDetailField($groupId, $name, $type = 'text', $options = []) {
         $name = mb_substr(trim($name), 0, 30);
         if ($name === '') {
             return null;
@@ -88,18 +120,52 @@ new class extends Component {
             return null;
         }
 
+        $type = CharacterDetailFieldType::tryFrom($type) ?? CharacterDetailFieldType::Text;
+        $options = $type->needsOptions() ? $this->sanitizeOptions($options) : null;
+
         $maxOrder = $group->fields()->max('order') ?? -1;
         $field = $group->fields()->create([
             'name' => $name,
             'order' => $maxOrder + 1,
+            'type' => $type,
+            'options' => $options,
         ]);
 
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
 
-        return [
-            'id' => $field->character_detail_field_id,
-            'name' => $field->name,
-        ];
+        return $this->mapDetailField($field);
+    }
+
+    #[Renderless]
+    public function updateDetailFieldType($fieldId, $type, $options = []) {
+        $field = CharacterDetailField::where('character_detail_field_id', $fieldId)
+            ->whereHas('group', fn ($query) => $query->where('project_id', $this->project->project_id))
+            ->first();
+
+        if (! $field) {
+            return null;
+        }
+
+        $type = CharacterDetailFieldType::tryFrom($type) ?? CharacterDetailFieldType::Text;
+        $options = $type->needsOptions() ? $this->sanitizeOptions($options) : null;
+        $typeChanged = $field->type !== $type;
+
+        $field->update(['type' => $type, 'options' => $options]);
+
+        if ($typeChanged) {
+            // Value lama hampir pasti tidak valid untuk jenis input yang baru
+            // (mis. "tall" pada field yang sekarang bertipe Number), jadi dikosongkan.
+            $field->values()->delete();
+        } elseif ($type->needsOptions()) {
+            // Masih dropdown tapi daftar pilihannya berubah: buang value yang sudah tidak ada di daftar.
+            $field->values()->whereNotIn('value', $options)->delete();
+        }
+
+        $this->dispatch('show-toast', message: __('Saved'));
+        $this->dispatch('detail-groups-changed');
+
+        return $this->mapDetailField($field);
     }
 
     #[Renderless]
@@ -108,6 +174,7 @@ new class extends Component {
         CharacterDetailField::where('character_detail_field_id', $fieldId)
             ->whereHas('group', fn ($query) => $query->where('project_id', $this->project->project_id))
             ->delete();
+        $this->dispatch('show-toast', message: __('Deleted'));
         $this->dispatch('detail-groups-changed');
     }
 
@@ -121,6 +188,7 @@ new class extends Component {
         CharacterDetailField::where('character_detail_field_id', $fieldId)
             ->whereHas('group', fn ($query) => $query->where('project_id', $this->project->project_id))
             ->update(['name' => $name]);
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
     }
 
@@ -165,18 +233,19 @@ new class extends Component {
     x-data="{
         show: false,
         detailGroups: @js($detailGroups),
+        fieldTypeOptions: @js($fieldTypeOptions),
         editingGroupId: null,
         editGroupName: '',
         editingFieldId: null,
         editFieldName: '',
         confirmingDeleteGroupId: null,
         confirmingDeleteFieldId: null,
-        showNewFieldInput: {},
-        newFieldName: {},
         showNewGroupInput: false,
         newGroupName: '',
         groupNameError: '',
         fieldNameError: '',
+        fieldEditor: { open: false, mode: 'create', groupId: null, fieldId: null, name: '', type: 'text', options: [], newOption: '' },
+        fieldEditorError: '',
         init() {
             new Sortable(this.$refs.groupList, {
                 animation: 200,
@@ -215,20 +284,98 @@ new class extends Component {
             this.editFieldName = '';
             this.confirmingDeleteGroupId = null;
             this.confirmingDeleteFieldId = null;
-            this.showNewFieldInput = {};
-            this.newFieldName = {};
             this.showNewGroupInput = false;
             this.newGroupName = '';
             this.groupNameError = '';
             this.fieldNameError = '';
+            this.closeFieldEditor();
         },
-        openNewFieldInput(targetGroupId) {
-            for (const id in this.showNewFieldInput) {
-                if (this.showNewFieldInput[id] && id != targetGroupId) {
-                    this.addField(id);
-                }
+        typeLabel(type) {
+            return this.fieldTypeOptions[type] || type;
+        },
+        // Editor field: dipakai untuk membuat field baru sekaligus memilih jenis inputnya,
+        // dan untuk mengubah jenis input field yang sudah ada.
+        openFieldEditor(groupId, field = null) {
+            this.fieldEditor = {
+                open: true,
+                mode: field ? 'edit' : 'create',
+                groupId: groupId,
+                fieldId: field ? field.id : null,
+                name: field ? field.name : '',
+                type: field ? (field.type || 'text') : 'text',
+                options: field ? [...(field.options || [])] : [],
+                newOption: '',
+            };
+            this.fieldEditorError = '';
+        },
+        closeFieldEditor() {
+            this.fieldEditor.open = false;
+            this.fieldEditorError = '';
+        },
+        addEditorOption() {
+            const option = (this.fieldEditor.newOption || '').trim();
+            if (option === '') return;
+            if (this.fieldEditor.options.some(o => o.toLowerCase() === option.toLowerCase())) {
+                this.fieldEditorError = '{{ __('Option already exists.') }}';
+                return;
             }
-            this.showNewFieldInput[targetGroupId] = true;
+            this.fieldEditor.options.push(option);
+            this.fieldEditor.newOption = '';
+            this.fieldEditorError = '';
+        },
+        removeEditorOption(index) {
+            this.fieldEditor.options.splice(index, 1);
+            this.fieldEditorError = '';
+        },
+        async saveFieldEditor() {
+            const group = this.detailGroups.find(g => g.id === this.fieldEditor.groupId);
+            if (!group) return;
+
+            const name = (this.fieldEditor.name || '').trim();
+            if (name === '') {
+                this.fieldEditorError = '{{ __('Field name is required.') }}';
+                return;
+            }
+            if (group.fields.some(f => f.id !== this.fieldEditor.fieldId && f.name.trim().toLowerCase() === name.toLowerCase())) {
+                this.fieldEditorError = '{{ __('Field name already exists in this group.') }}';
+                return;
+            }
+
+            const type = this.fieldEditor.type;
+            // Dropdown wajib punya minimal satu pilihan, kalau tidak inputnya jadi tidak bisa diisi.
+            if (type === 'select' && this.fieldEditor.options.length === 0) {
+                this.fieldEditorError = '{{ __('Add at least one dropdown option.') }}';
+                return;
+            }
+
+            const options = type === 'select' ? [...this.fieldEditor.options] : [];
+            const { mode, groupId, fieldId } = this.fieldEditor;
+            this.closeFieldEditor();
+
+            if (mode === 'create') {
+                // Optimistic: tampilkan chip-nya seketika (ID sementara), baru di-sync
+                // ke ID asli dari server setelah $wire.call selesai di belakang layar.
+                const tempId = 'temp-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+                group.fields.push({ id: tempId, name, type, options });
+
+                const field = await this.$wire.call('createDetailField', groupId, name, type, options);
+                const idx = group.fields.findIndex(f => f.id === tempId);
+                if (idx !== -1 && field) group.fields[idx] = field;
+                return;
+            }
+
+            const existing = group.fields.find(f => f.id === fieldId);
+            const renamed = existing && existing.name !== name;
+            if (existing) {
+                existing.name = name;
+                existing.type = type;
+                existing.options = options;
+            }
+
+            if (renamed) this.$wire.call('renameDetailField', fieldId, name);
+            const field = await this.$wire.call('updateDetailFieldType', fieldId, type, options);
+            const idx = group.fields.findIndex(f => f.id === fieldId);
+            if (idx !== -1 && field) group.fields[idx] = { ...field, name };
         },
         renameGroup(group) {
             const name = this.editGroupName.trim();
@@ -259,31 +406,6 @@ new class extends Component {
             this.editingFieldId = null;
             field.name = name;
             this.$wire.call('renameDetailField', field.id, name);
-        },
-        async addField(groupId) {
-            const name = (this.newFieldName[groupId] || '').trim();
-            if (name === '') {
-                this.showNewFieldInput[groupId] = false;
-                return;
-            }
-            const group = this.detailGroups.find(g => g.id === groupId);
-            if (!group) return;
-            if (group.fields.some(f => f.name.trim().toLowerCase() === name.toLowerCase())) {
-                this.fieldNameError = '{{ __('Field name already exists in this group.') }}';
-                return;
-            }
-            this.fieldNameError = '';
-            this.showNewFieldInput[groupId] = false;
-            this.newFieldName[groupId] = '';
-
-            // Optimistic: tampilkan chip-nya seketika (ID sementara), baru di-sync
-            // ke ID asli dari server setelah $wire.call selesai di belakang layar.
-            const tempId = 'temp-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-            group.fields.push({ id: tempId, name });
-
-            const field = await this.$wire.call('createDetailField', groupId, name);
-            const idx = group.fields.findIndex(f => f.id === tempId);
-            if (idx !== -1 && field) group.fields[idx] = field;
         },
         deleteField(fieldId) {
             this.detailGroups.forEach(g => { g.fields = g.fields.filter(f => f.id !== fieldId); });
@@ -385,36 +507,21 @@ new class extends Component {
                                     >
                                 </template>
                                 <span x-show="editingFieldId === field.id" x-cloak class="text-app-desc-feature text-subtext-90 shrink-0" x-text="editFieldName.length + '/30'"></span>
+                                <span x-show="editingFieldId !== field.id" title="{{ __('Input type') }}" class="shrink-0 px-2 py-0.5 rounded-full bg-brand-10 text-app-desc-feature text-subtext-90" x-text="typeLabel(field.type)"></span>
+                                <button @click.stop="openFieldEditor(group.id, field)" type="button" title="{{ __('Edit Field') }}" class="w-4 h-4 rounded-full flex items-center justify-center text-text-60 hover:bg-black/10 hover:text-secondary-200 transition-colors">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.559.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                </button>
                                 <button @click="confirmingDeleteFieldId = field.id" class="w-4 h-4 rounded-full flex items-center justify-center text-text-60 hover:bg-black/10 hover:text-danger-100 transition-colors">
                                     <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
                                 </button>
                             </div>
                         </template>
 
-                        <button x-show="!showNewFieldInput[group.id]" @click="openNewFieldInput(group.id)" type="button" class="w-7 h-7 cursor-pointer  rounded-full bg-brand-100 flex items-center justify-center text-text-70 hover:bg-brand-150 transition-colors">
+                        <button @click="openFieldEditor(group.id)" type="button" title="{{ __('Add Field') }}" class="w-7 h-7 cursor-pointer rounded-full bg-brand-100 flex items-center justify-center text-text-70 hover:bg-brand-150 transition-colors">
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                         </button>
-                        <div x-show="showNewFieldInput[group.id]" @click.away="addField(group.id)" class="flex items-center gap-1">
-                            <div class="relative shrink-0">
-                                <input
-                                    type="text"
-                                    x-model="newFieldName[group.id]"
-                                    x-effect="if (showNewFieldInput[group.id]) $nextTick(() => $el.focus())"
-                                    @keydown.enter="addField(group.id)"
-                                    @keydown.escape="addField(group.id)"
-                                    @input="fieldNameError = ''"
-                                    maxlength="30"
-                                    placeholder="{{ __('New field...') }}"
-                                    class="pl-3 pr-11 py-1.5 rounded-full bg-brand-100 border border-secondary-200 outline-none text-app-body-medium text-text-90 w-36"
-                                >
-                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-app-desc-feature text-subtext-90 pointer-events-none" x-text="(newFieldName[group.id] || '').length + '/30'"></span>
-                            </div>
-                            <button @click="showNewFieldInput[group.id] = false; newFieldName[group.id] = ''; fieldNameError = ''" type="button" class="w-5 h-5 cursor-pointer rounded-full flex items-center justify-center text-text-60 hover:bg-black/10 hover:text-danger-100 transition-colors">
-                                <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                            </button>
-                        </div>
                     </div>
-                    <p x-show="(showNewFieldInput[group.id] || group.fields.some(f => f.id === editingFieldId)) && fieldNameError" style="display:none;" class="text-app-desc-feature text-danger-100" x-text="fieldNameError"></p>
+                    <p x-show="group.fields.some(f => f.id === editingFieldId) && fieldNameError" style="display:none;" class="text-app-desc-feature text-danger-100" x-text="fieldNameError"></p>
                     </div>
                 </div>
             </template>
@@ -446,6 +553,88 @@ new class extends Component {
             <button @click="showNewGroupInput = true" type="button" class="cursor-pointer px-8 py-4 rounded-lg bg-secondary-100 text-bg-main text-app-feature hover:bg-secondary-150 transition-colors">
                 {{ __('+ Add Group') }}
             </button>
+        </div>
+
+        {{-- MODAL: Editor Field — nama + jenis input (text, angka, tanggal, jam, dropdown, dll).
+             Dipakai untuk membuat field baru maupun mengubah jenis input field yang sudah ada. --}}
+        <div
+            x-show="fieldEditor.open"
+            style="display: none;"
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm"
+        >
+            <div @click.away="closeFieldEditor()" class="flex flex-col bg-card-bg border border-card-border rounded-2xl shadow-2xl w-full max-w-md px-10 py-8 gap-6 text-left">
+                <h3 class="text-app-heading-1 text-text-80">
+                    <span x-show="fieldEditor.mode === 'create'">{{ __('Add Field') }}</span>
+                    <span x-show="fieldEditor.mode === 'edit'" x-cloak>{{ __('Edit Field') }}</span>
+                </h3>
+
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-app-feature text-text-70">{{ __('Field Name') }}</label>
+                        <span class="text-app-desc-feature text-subtext-90" x-text="(fieldEditor.name || '').length + '/30'"></span>
+                    </div>
+                    <input
+                        type="text"
+                        x-model="fieldEditor.name"
+                        x-effect="if (fieldEditor.open) $nextTick(() => $el.focus())"
+                        @keydown.enter="saveFieldEditor()"
+                        @input="fieldEditorError = ''"
+                        maxlength="30"
+                        placeholder="{{ __('New field...') }}"
+                        class="w-full px-4 py-2 bg-bg-main border border-secondary-100 rounded-lg focus:border-secondary-250 outline-none transition-all text-subtext-100 text-app-body-medium placeholder:text-subtext-80"
+                    >
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <label class="text-app-feature text-text-70">{{ __('Input Type') }}</label>
+                    <x-detail-dropdown
+                        x-model="fieldEditor.type"
+                        x-effect="fieldEditor.type; fieldEditorError = ''"
+                        :options="$fieldTypeOptions"
+                        value="text"
+                        :allow-clear="false"
+                    />
+                    <p class="text-app-desc-feature text-subtext-90">{{ __('Determines how this field is filled in on the character page.') }}</p>
+                </div>
+
+                {{-- Daftar pilihan, hanya relevan untuk field bertipe dropdown --}}
+                <div x-show="fieldEditor.type === 'select'" x-cloak class="flex flex-col gap-2">
+                    <label class="text-app-feature text-text-70">{{ __('Dropdown Options') }}</label>
+
+                    <div class="flex flex-wrap gap-2" x-show="fieldEditor.options.length">
+                        <template x-for="(option, index) in fieldEditor.options" :key="option + '-' + index">
+                            <div class="flex items-center gap-1 rounded-full bg-brand-100 pl-4 pr-2 py-1.5 max-w-full min-w-0">
+                                <span class="text-app-body-medium text-text-80 truncate" x-text="option"></span>
+                                <button type="button" @click="removeEditorOption(index)" class="w-4 h-4 rounded-full flex items-center justify-center text-text-60 hover:bg-black/10 hover:text-danger-100 transition-colors">
+                                    <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input
+                            type="text"
+                            x-model="fieldEditor.newOption"
+                            @keydown.enter.prevent="addEditorOption()"
+                            @input="fieldEditorError = ''"
+                            maxlength="60"
+                            placeholder="{{ __('New option...') }}"
+                            class="flex-1 min-w-0 px-4 py-2 bg-bg-main border border-secondary-100 rounded-lg focus:border-secondary-250 outline-none transition-all text-subtext-100 text-app-body-medium placeholder:text-subtext-80"
+                        >
+                        <button type="button" @click="addEditorOption()" class="shrink-0 px-4 py-2 rounded-lg bg-brand-100 text-text-80 text-app-feature hover:bg-brand-150 transition-colors">
+                            {{ __('Add') }}
+                        </button>
+                    </div>
+                </div>
+
+                <p x-show="fieldEditorError" style="display:none;" class="text-app-desc-feature text-danger-100" x-text="fieldEditorError"></p>
+
+                <div class="flex gap-4 w-full justify-end">
+                    <button type="button" @click="closeFieldEditor()" class="px-6 py-2 rounded-lg border border-card-border text-text-70 text-app-feature hover:bg-card-hover transition-colors">{{ __('Cancel') }}</button>
+                    <button type="button" @click="saveFieldEditor()" class="px-6 py-2 rounded-lg bg-secondary-100 text-bg-main text-app-feature hover:bg-secondary-150 transition-colors">{{ __('Save') }}</button>
+                </div>
+            </div>
         </div>
 
         {{-- Konfirmasi hapus Group / Field, ukuran & gaya sama dengan popup konfirmasi di edit relation --}}
