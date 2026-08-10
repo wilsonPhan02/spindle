@@ -175,6 +175,8 @@ new #[Layout('layouts.app')] class extends Component {
         $this->newRelationTargetId = null;
         $this->newRelationTypeId = null;
         $this->showAddRelation = false;
+
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function deleteRelationship($relationshipId) {
@@ -186,6 +188,8 @@ new #[Layout('layouts.app')] class extends Component {
             ->delete();
 
         $this->relationships = array_values(array_filter($this->relationships, fn ($r) => $r['id'] !== $relationshipId));
+
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function refreshRelationships(): void {
@@ -199,12 +203,15 @@ new #[Layout('layouts.app')] class extends Component {
         $path = $this->replaceImage($this->newImage, $this->character->image_path, 'characters');
         $this->character->update(['image_path' => $path]);
         $this->newImage = null;
+
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function removeImage() {
         if ($this->character->image_path) {
             $this->deleteImage($this->character->image_path);
             $this->character->update(['image_path' => null]);
+            $this->dispatch('show-toast', message: __('Deleted'));
         }
     }
 
@@ -216,12 +223,15 @@ new #[Layout('layouts.app')] class extends Component {
         $tag = Hashtag::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name]);
         $this->character->hashtags()->syncWithoutDetaching([$tag->hashtag_id]);
 
+        $this->dispatch('show-toast', message: __('Saved'));
+
         return ['id' => $tag->hashtag_id, 'name' => $tag->name];
     }
 
     #[Renderless]
     public function removeTag(string $hashtagId) {
         $this->character->hashtags()->detach($hashtagId);
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function updated($property) {
@@ -253,6 +263,11 @@ new #[Layout('layouts.app')] class extends Component {
                 'nick_name' => $this->nickNameError ? $this->character->nick_name : $this->nickName,
                 'bio' => $this->bio,
             ]);
+
+            // Kalau nickname-nya bentrok, yang tersimpan cuma sebagian — jangan bilang "Saved".
+            if (! $this->nickNameError) {
+                $this->dispatch('show-toast', message: __('Saved'));
+            }
             return;
         }
 
@@ -263,6 +278,8 @@ new #[Layout('layouts.app')] class extends Component {
                 ['character_id' => $this->character->character_id, 'character_detail_field_id' => $fieldId],
                 ['value' => $this->detailValues[$fieldId] ?? null]
             );
+
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 

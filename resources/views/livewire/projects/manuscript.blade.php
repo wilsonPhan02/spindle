@@ -97,6 +97,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->editorBody = '';
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function renameDraft(string $draftId, string $newTitle): void
@@ -113,6 +114,7 @@ new #[Layout('layouts.app')] class extends Component {
         $draft->update(['title' => $trimmed]);
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function deleteDraft(string $draftId): void
@@ -140,6 +142,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->refreshAutoSummary();
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function moveDraft(string $draggedId, string $targetId): void
@@ -203,6 +206,7 @@ new #[Layout('layouts.app')] class extends Component {
 
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function saveUploadedFile()
@@ -225,6 +229,7 @@ new #[Layout('layouts.app')] class extends Component {
         if (in_array($status, $allowed)) {
             $this->chapterCard->update(['status' => $status]);
             $this->chapterCard->refresh();
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 
@@ -242,6 +247,7 @@ new #[Layout('layouts.app')] class extends Component {
             $this->chapterCard->update(['cover_image_path' => $path]);
             $this->coverUpload = null;
             $this->chapterCard->refresh();
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 
@@ -251,10 +257,12 @@ new #[Layout('layouts.app')] class extends Component {
             $this->deleteImage($this->chapterCard->cover_image_path);
             $this->chapterCard->update(['cover_image_path' => null]);
             $this->chapterCard->refresh();
+            $this->dispatch('show-toast', message: __('Deleted'));
         } elseif ($this->project->cover_image_path) {
             $this->deleteImage($this->project->cover_image_path);
             $this->project->update(['cover_image_path' => null]);
             $this->project->refresh();
+            $this->dispatch('show-toast', message: __('Deleted'));
         }
     }
 
@@ -264,6 +272,7 @@ new #[Layout('layouts.app')] class extends Component {
         if ($trimmed !== '') {
             $this->chapterCard->update(['title' => $trimmed]);
             $this->chapterCard->refresh();
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 
@@ -277,6 +286,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
         $this->chapterCard->load('tags');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function removeTag(int $tagId): void
@@ -285,6 +295,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
         $this->chapterCard->load('tags');
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function attachCharacter(string $characterId): void
@@ -293,6 +304,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
         $this->chapterCard->load('characters');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function detachCharacter(string $characterId): void
@@ -301,6 +313,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->chapterCard->touch();
         $this->chapterCard->refresh();
         $this->chapterCard->load('characters');
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function updateSummary(string $newSummary): void
@@ -319,6 +332,7 @@ new #[Layout('layouts.app')] class extends Component {
             ]);
         }
         $this->chapterCard->refresh();
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function refreshAutoSummary(): void

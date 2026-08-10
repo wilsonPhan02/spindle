@@ -252,6 +252,8 @@ new class extends Component {
 
         $this->step = 2; 
         $this->resetCustomForm();
+
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     // --- FITUR DELETE CUSTOM TEMPLATE --- //
@@ -277,6 +279,8 @@ new class extends Component {
             StructureSection::where('template_id', $templateId)->delete();
             $template?->delete();
         });
+
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function useTemplate() {
@@ -345,6 +349,7 @@ new class extends Component {
         
         $this->dispatch('template-applied'); 
         $this->closeModal();
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 }; ?>
 

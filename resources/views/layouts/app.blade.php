@@ -87,5 +87,6 @@
         {{ $slot }}
     </main>
 
+    <x-toast-host />
 </body>
 </html>

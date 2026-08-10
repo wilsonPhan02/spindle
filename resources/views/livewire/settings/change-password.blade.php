@@ -45,6 +45,7 @@ new class extends Component {
         $this->reset(['current_password', 'new_password', 'new_password_confirmation']);
         $this->dispatch('password-updated');
         $this->dispatch('close-modal');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 }; ?>
 

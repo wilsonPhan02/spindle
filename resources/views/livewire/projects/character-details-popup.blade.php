@@ -81,6 +81,7 @@ new class extends Component {
 
         $mapped = $this->mapDetailGroup($group->load('fields'));
         $this->detailGroups[] = $mapped;
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
 
         return $mapped;
@@ -91,6 +92,7 @@ new class extends Component {
         // Field & Value di dalam group ini ikut terhapus (cascadeOnDelete di migration)
         $this->project->characterDetailGroups()->where('character_detail_group_id', $groupId)->delete();
         $this->detailGroups = array_values(array_filter($this->detailGroups, fn ($group) => $group['id'] !== $groupId));
+        $this->dispatch('show-toast', message: __('Deleted'));
         $this->dispatch('detail-groups-changed');
     }
 
@@ -102,6 +104,7 @@ new class extends Component {
         }
 
         $this->project->characterDetailGroups()->where('character_detail_group_id', $groupId)->update(['name' => $name]);
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
     }
 
@@ -128,6 +131,7 @@ new class extends Component {
             'options' => $options,
         ]);
 
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
 
         return $this->mapDetailField($field);
@@ -158,6 +162,7 @@ new class extends Component {
             $field->values()->whereNotIn('value', $options)->delete();
         }
 
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
 
         return $this->mapDetailField($field);
@@ -169,6 +174,7 @@ new class extends Component {
         CharacterDetailField::where('character_detail_field_id', $fieldId)
             ->whereHas('group', fn ($query) => $query->where('project_id', $this->project->project_id))
             ->delete();
+        $this->dispatch('show-toast', message: __('Deleted'));
         $this->dispatch('detail-groups-changed');
     }
 
@@ -182,6 +188,7 @@ new class extends Component {
         CharacterDetailField::where('character_detail_field_id', $fieldId)
             ->whereHas('group', fn ($query) => $query->where('project_id', $this->project->project_id))
             ->update(['name' => $name]);
+        $this->dispatch('show-toast', message: __('Saved'));
         $this->dispatch('detail-groups-changed');
     }
 

@@ -74,11 +74,13 @@ new #[Layout('layouts.app')] class extends Component {
         $this->title = $this->title ?: 'Untitled Project';
         $this->project->update(['title' => $this->title]);
         $this->dispatch('project-updated');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function saveSynopsis() {
         $this->project->update(['synopsis' => trim($this->synopsis)]);
         $this->dispatch('project-updated');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function addCategory() {
@@ -89,6 +91,7 @@ new #[Layout('layouts.app')] class extends Component {
             $this->newCategoryName = '';
             $this->project->touch();
             $this->project->load('categories');
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 
@@ -97,6 +100,7 @@ new #[Layout('layouts.app')] class extends Component {
         if ($category && trim($newName) !== '') {
             $category->update(['name' => strtolower(substr(trim($newName), 0, 20))]);
             $this->project->touch();
+            $this->dispatch('show-toast', message: __('Saved'));
         }
         $this->project->load('categories');
     }
@@ -105,6 +109,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->project->categories()->find($id)?->delete();
         $this->project->touch();
         $this->project->load('categories');
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function updatedCoverImage() {
@@ -119,12 +124,14 @@ new #[Layout('layouts.app')] class extends Component {
         $this->project->update(['cover_image_path' => $path]);
         $this->cover_image = null;
         $this->project->refresh();
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function deleteCover() {
         $this->deleteImage($this->project->cover_image_path);
         $this->project->update(['cover_image_path' => null]);
         $this->project->refresh();
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     public function archiveProject() {
@@ -144,6 +151,7 @@ new #[Layout('layouts.app')] class extends Component {
         $this->project->is_pinned = !$this->project->is_pinned;
         $this->project->save();
         $this->dispatch('project-pinned-updated');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     #[On('project-pinned-updated')]
@@ -167,6 +175,7 @@ new #[Layout('layouts.app')] class extends Component {
         ]);
 
         $this->dispatch('project-updated');
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     // Menyimpan ikon dari tab Upload Image
@@ -193,6 +202,7 @@ new #[Layout('layouts.app')] class extends Component {
 
             $this->dispatch('project-updated');
             $this->dispatch('close-icon-picker');
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 
@@ -213,6 +223,7 @@ new #[Layout('layouts.app')] class extends Component {
         ]);
 
         $this->dispatch('project-updated');
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 }; ?>
 

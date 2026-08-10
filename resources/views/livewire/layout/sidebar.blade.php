@@ -56,6 +56,7 @@ new class extends Component {
             $project->save();
             $this->loadProjects();
             $this->dispatch('project-pinned-updated'); // to update detail view if active
+            $this->dispatch('show-toast', message: __('Saved'));
         }
     }
 

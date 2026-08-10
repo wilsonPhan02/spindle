@@ -98,6 +98,8 @@ new class extends Component {
             'content' => '',
             'word_count' => 0
         ]);
+
+        $this->dispatch('show-toast', message: __('Saved'));
     }
 
     public function deleteChapter($chapterId) {
@@ -115,6 +117,8 @@ new class extends Component {
         ChapterCard::where('project_id', $this->project->project_id)
             ->where('order_index', '>', $deletedOrder)
             ->decrement('order_index');
+
+        $this->dispatch('show-toast', message: __('Deleted'));
     }
 
     #[On('move-chapter')]

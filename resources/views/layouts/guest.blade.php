@@ -22,5 +22,7 @@
         <x-desktop-only />
 
         {{ $slot }}
+
+        <x-toast-host />
     </body>
 </html>
