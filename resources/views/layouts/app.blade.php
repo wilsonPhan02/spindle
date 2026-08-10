@@ -26,6 +26,19 @@
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    {{-- Nama bulan & hari di kalender flatpickr ikut bahasa aktif.
+         Tanpa ini kalendernya tetap Inggris walau UI-nya sudah diterjemahkan. --}}
+    @php
+        $flatpickrLocale = ['id' => 'id', 'ja' => 'ja', 'ko' => 'ko', 'zh' => 'zh'][app()->getLocale()] ?? null;
+    @endphp
+    @if($flatpickrLocale)
+        <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/{{ $flatpickrLocale }}.js"></script>
+        <script>
+            if (window.flatpickr?.l10ns?.{{ $flatpickrLocale }}) {
+                flatpickr.localize(flatpickr.l10ns.{{ $flatpickrLocale }});
+            }
+        </script>
+    @endif
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 
     <!-- Cropper.js -->
