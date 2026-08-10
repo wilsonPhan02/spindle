@@ -116,11 +116,23 @@ class Project extends Model
         return [
             [
                 'name' => 'Personal Identity',
-                'fields' => ['Gender', 'Age', 'Place of Birth', 'Date of Birth'],
+                'fields' => [
+                    ['name' => 'Gender', 'type' => 'select', 'options' => ['Male', 'Female']],
+                    ['name' => 'Age', 'type' => 'number'],
+                    ['name' => 'Place of Birth', 'type' => 'text'],
+                    ['name' => 'Date of Birth', 'type' => 'date'],
+                ],
             ],
             [
                 'name' => 'Physical Appearance',
-                'fields' => ['Height', 'Weight', 'Blood Type', 'Hair Color', 'Eye Color', 'Skin Color'],
+                'fields' => [
+                    ['name' => 'Height', 'type' => 'number'],
+                    ['name' => 'Weight', 'type' => 'number'],
+                    ['name' => 'Blood Type', 'type' => 'select', 'options' => ['A', 'B', 'AB', 'O']],
+                    ['name' => 'Hair Color', 'type' => 'text'],
+                    ['name' => 'Eye Color', 'type' => 'text'],
+                    ['name' => 'Skin Color', 'type' => 'text'],
+                ],
             ],
         ];
     }
@@ -133,10 +145,17 @@ class Project extends Model
                 ['order' => $groupIndex]
             );
 
-            foreach ($groupData['fields'] as $fieldIndex => $fieldName) {
+            foreach ($groupData['fields'] as $fieldIndex => $fieldData) {
+                // firstOrCreate: hanya set type/options saat field baru dibuat, supaya
+                // customisasi type yang sudah dilakukan user pada field default tidak ke-overwrite
+                // setiap kali popup ini dibuka (seedDefaultCharacterDetailGroups dipanggil di mount()).
                 $group->fields()->firstOrCreate(
-                    ['name' => $fieldName],
-                    ['order' => $fieldIndex]
+                    ['name' => $fieldData['name']],
+                    [
+                        'order' => $fieldIndex,
+                        'type' => $fieldData['type'] ?? 'text',
+                        'options' => $fieldData['options'] ?? null,
+                    ]
                 );
             }
         }

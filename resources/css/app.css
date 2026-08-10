@@ -375,59 +375,185 @@
 
     /* ==============================
        FLATPICKR CUSTOM
-       ============================== */
+       ==============================
+       Ukuran kalender diatur eksplisit (bukan pakai transform: scale) supaya
+       teks tetap tajam dan panah navigasi tidak meleset keluar kotak. */
     .flatpickr-calendar.static {
-        @apply !bg-brand-10 !border !border-secondary-50 !rounded-xl !shadow-lg;
-        @apply !right-0 !left-auto !mt-1;
+        @apply !bg-brand-10 !border !border-secondary-50 !rounded-xl !shadow-lg !overflow-hidden;
+        @apply !right-0 !left-auto !mt-1 !p-0;
 
-        transform: scale(0.9) !important;
-        transform-origin: top right !important;
+        width: 16rem !important;
         font-family: var(--font-montserrat) !important;
+        font-size: 0.75rem !important;
     }
 
-    .flatpickr-current-month {
-        @apply !flex !items-center !h-8 !p-0;
+    /* Segitiga penunjuk bawaan flatpickr — sering nongol di luar kotak, dimatikan */
+    .flatpickr-calendar.static::before,
+    .flatpickr-calendar.static::after,
+    .flatpickr-calendar.arrowTop::before,
+    .flatpickr-calendar.arrowTop::after,
+    .flatpickr-calendar.arrowBottom::before,
+    .flatpickr-calendar.arrowBottom::after {
+        display: none !important;
     }
 
-    .flatpickr-monthDropdown-months {
-        @apply !text-[17px] !font-medium !text-secondary-200 !bg-brand-10 !rounded-md !px-1;
+    /* ---- Header bulan ---- */
+    .flatpickr-calendar.static .flatpickr-months {
+        @apply !bg-brand-10 !px-2 !pt-2 !pb-0.5;
+    }
+
+    .flatpickr-calendar.static .flatpickr-month {
+        @apply !h-7 !text-secondary-200;
+    }
+
+    .flatpickr-calendar.static .flatpickr-current-month {
+        @apply !flex !items-center !justify-center !gap-1 !h-7 !p-0;
+        width: 100% !important;
+        left: 0 !important;
+        font-size: 0.8125rem !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-monthDropdown-months {
+        @apply !text-secondary-200 !bg-brand-10 !rounded-md !px-1 !py-0 !font-semibold;
         @apply hover:!bg-brand-100 !transition-colors !cursor-pointer;
-        height: 24px !important;
+        font-size: 0.8125rem !important;
+        height: 1.375rem !important;
     }
 
-    span.flatpickr-weekday {
-        @apply !text-secondary-250 !font-medium;
+    .flatpickr-calendar.static .numInputWrapper {
+        width: 3rem !important;
     }
 
-    .flatpickr-day {
+    .flatpickr-calendar.static .flatpickr-current-month input.cur-year {
+        @apply !text-secondary-200 !p-0 !font-semibold;
+        font-size: 0.8125rem !important;
+    }
+
+    .flatpickr-calendar.static .numInputWrapper span.arrowUp,
+    .flatpickr-calendar.static .numInputWrapper span.arrowDown {
+        @apply !border-secondary-50;
+    }
+
+    /* Panah bulan sebelumnya/berikutnya — dikunci di dalam padding header */
+    .flatpickr-calendar.static .flatpickr-prev-month,
+    .flatpickr-calendar.static .flatpickr-next-month {
+        @apply !flex !items-center !justify-center !rounded-md !p-0;
+        @apply hover:!bg-brand-100 !transition-colors;
+        top: 0.5rem !important;
+        width: 1.5rem !important;
+        height: 1.75rem !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-prev-month {
+        left: 0.5rem !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-next-month {
+        right: 0.5rem !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-prev-month svg,
+    .flatpickr-calendar.static .flatpickr-next-month svg {
+        @apply !fill-secondary-200 !transition-colors;
+        width: 0.5rem !important;
+        height: 0.5rem !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-prev-month:hover svg,
+    .flatpickr-calendar.static .flatpickr-next-month:hover svg {
+        @apply !fill-secondary-250;
+    }
+
+    /* ---- Grid hari ---- */
+    .flatpickr-calendar.static .flatpickr-innerContainer,
+    .flatpickr-calendar.static .flatpickr-rContainer,
+    .flatpickr-calendar.static .flatpickr-days,
+    .flatpickr-calendar.static .flatpickr-weekdaycontainer {
+        width: 100% !important;
+    }
+
+    .flatpickr-calendar.static .dayContainer {
+        @apply !p-1;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-weekdays {
+        @apply !bg-brand-10 !px-1;
+        height: 1.25rem !important;
+    }
+
+    .flatpickr-calendar.static span.flatpickr-weekday {
+        @apply !text-secondary-250 !font-semibold !bg-brand-10;
+        font-size: 0.625rem !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-day {
         @apply !rounded-lg !transition-colors;
+        font-size: 0.75rem !important;
+        height: 1.875rem !important;
+        line-height: 1.875rem !important;
+        max-width: none !important;
+        flex-basis: 14.2857% !important;
     }
 
-    .flatpickr-day:hover,
-    .flatpickr-day.prevMonthDay:hover,
-    .flatpickr-day.nextMonthDay:hover,
-    .flatpickr-day.today:hover,
-    .flatpickr-day:focus {
+    .flatpickr-calendar.static .flatpickr-day:hover,
+    .flatpickr-calendar.static .flatpickr-day.prevMonthDay:hover,
+    .flatpickr-calendar.static .flatpickr-day.nextMonthDay:hover,
+    .flatpickr-calendar.static .flatpickr-day.today:hover,
+    .flatpickr-calendar.static .flatpickr-day:focus {
         @apply !bg-brand-100 !text-secondary-200 !border-transparent;
     }
 
-    .flatpickr-day.today {
+    .flatpickr-calendar.static .flatpickr-day.today {
         @apply !border-secondary-100 !text-secondary-250;
     }
 
-    .flatpickr-day.selected {
-        /* Tadi kurang 'text-' di sini */
+    .flatpickr-calendar.static .flatpickr-day.selected {
         @apply !bg-secondary-200 !border-secondary-200 !text-brand-10;
     }
 
-    .flatpickr-prev-month svg,
-    .flatpickr-next-month svg {
-        @apply !fill-secondary-200 !transition-colors;
+    .flatpickr-calendar.static .flatpickr-day.prevMonthDay,
+    .flatpickr-calendar.static .flatpickr-day.nextMonthDay,
+    .flatpickr-calendar.static .flatpickr-day.flatpickr-disabled {
+        @apply !text-subtext-80;
     }
 
-    .flatpickr-prev-month:hover svg,
-    .flatpickr-next-month:hover svg {
-        @apply !fill-secondary-250;
+    /* ---- Time picker (field bertipe Time) ---- */
+    .flatpickr-calendar.static .flatpickr-time {
+        @apply !bg-brand-10;
+        height: 2.25rem !important;
+        line-height: 2.25rem !important;
+    }
+
+    .flatpickr-calendar.static.noCalendar .flatpickr-time {
+        @apply !rounded-xl;
+    }
+
+    .flatpickr-calendar.static .flatpickr-time input,
+    .flatpickr-calendar.static .flatpickr-time .flatpickr-time-separator,
+    .flatpickr-calendar.static .flatpickr-time .flatpickr-am-pm {
+        @apply !bg-brand-10 !text-secondary-200 !font-semibold;
+        font-size: 0.8125rem !important;
+        height: 2.25rem !important;
+        line-height: 2.25rem !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-time input:hover,
+    .flatpickr-calendar.static .flatpickr-time input:focus,
+    .flatpickr-calendar.static .flatpickr-time .flatpickr-am-pm:hover,
+    .flatpickr-calendar.static .flatpickr-time .flatpickr-am-pm:focus {
+        @apply !bg-brand-100;
+    }
+
+    .flatpickr-calendar.static .flatpickr-time .numInputWrapper {
+        width: auto !important;
+        flex: 1 1 0% !important;
+    }
+
+    .flatpickr-calendar.static .flatpickr-time .numInputWrapper:hover {
+        @apply !bg-brand-100 !rounded-md;
     }
 }
 
